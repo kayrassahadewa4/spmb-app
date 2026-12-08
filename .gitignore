@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Uploaded runtime files
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Logs & OS / temporary files
+*.log
+.DS_Store
+Thumbs.db
+README.rar

@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PENDAFTAR
+}
+
+enum JenisKelamin {
+  LAKI_LAKI
+  PEREMPUAN
+}
+
+enum StatusPendaftaran {
+  DRAFT
+  MENUNGGU_VERIFIKASI
+  PERLU_REVISI
+  TERVERIFIKASI
+  DITOLAK
+}
+
+enum StatusKelulusan {
+  PROSES_SELEKSI
+  LULUS
+  CADANGAN
+  TIDAK_LULUS
+}
+
+enum StatusDaftarUlang {
+  BELUM_DAFTAR_ULANG
+  MENUNGGU_VERIFIKASI
+  TERKONFIRMASI
+  MENGUNDURKAN_DIRI
+}
+
+enum StatusValidasiBerkas {
+  MENUNGGU
+  VALID
+  DITOLAK
+}
+
+enum StatusBayar {
+  BELUM_BAYAR
+  MENUNGGU_KONFIRMASI
+  LUNAS
+  DITOLAK
+  GAGAL
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(150)
+  password  String   @db.VarChar(255)
+  role      Role     @default(PENDAFTAR)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  pendaftar            Pendaftar?
+  verifiedPendaftarans Pendaftaran[] @relation("VerifikatorPendaftaran")
+
+  @@map("users")
+}
+
+model Pendaftar {
+  id             Int          @id @default(autoincrement())
+  userId         Int          @unique @map("user_id")
+  nik            String       @unique @db.VarChar(16)
+  nisn           String       @unique @db.VarChar(10)
+  namaLengkap    String       @map("nama_lengkap") @db.VarChar(150)
+  jenisKelamin   JenisKelamin @map("jenis_kelamin")
+  tempatLahir    String       @map("tempat_lahir") @db.VarChar(100)
+  tanggalLahir   DateTime     @map("tanggal_lahir") @db.Date
+  agama          String       @db.VarChar(30)
+  noHp           String       @map("no_hp") @db.VarChar(20)
+  alamat         String       @db.Text
+  asalSekolah    String       @map("asal_sekolah") @db.VarChar(150)
+  jurusanSekolah String       @map("jurusan_sekolah") @db.VarChar(100)
+  tahunLulus     Int          @map("tahun_lulus")
+  namaAyah       String       @map("nama_ayah") @db.VarChar(150)
+  namaIbu        String       @map("nama_ibu") @db.VarChar(150)
+  pekerjaanOrtu  String       @map("pekerjaan_ortu") @db.VarChar(120)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pendaftarans Pendaftaran[]
+
+  @@map("pendaftar")
+}
+
+model JalurSeleksi {
+  id               Int      @id @default(autoincrement())
+  kodeJalur        String   @unique @map("kode_jalur") @db.VarChar(30)
+  namaJalur        String   @map("nama_jalur") @db.VarChar(120)
+  tahunAkademik    String   @map("tahun_akademik") @db.VarChar(20)
+  biayaPendaftaran Decimal  @map("biaya_pendaftaran") @db.Decimal(12, 2)
+  tanggalBuka      DateTime @map("tanggal_buka")
+  tanggalTutup     DateTime @map("tanggal_tutup")
+  isAktif          Boolean  @default(true) @map("is_aktif")
+
+  pendaftarans Pendaftaran[]
+
+  @@map("jalur_seleksi")
+}
+
+model ProgramStudi {
+  id             Int     @id @default(autoincrement())
+  kodeProdi      String  @unique @map("kode_prodi") @db.VarChar(30)
+  namaProdi      String  @map("nama_prodi") @db.VarChar(150)
+  jenjang        String  @db.VarChar(20)
+  fakultas       String  @db.VarChar(120)
+  kuota          Int
+  deskripsi      String  @default("") @db.Text
+  fotoUrl        String? @map("foto_url") @db.VarChar(255)
+  videoUrl       String? @map("video_url") @db.VarChar(255)
+  kataKunciMinat String  @default("") @map("kata_kunci_minat") @db.Text
+  isAktif        Boolean @default(true) @map("is_aktif")
+
+  pendaftarans       Pendaftaran[]
+  detailPendaftarans DetailPendaftaran[]
+
+  @@map("jurusan")
+}
+
+model Persyaratan {
+  id               Int      @id @default(autoincrement())
+  kode             String   @unique @db.VarChar(60)
+  nama             String   @db.VarChar(150)
+  deskripsi        String   @db.Text
+  wajib            Boolean  @default(true)
+  formatDiizinkan  String   @default("pdf,jpg,jpeg,png,webp") @map("format_diizinkan") @db.VarChar(120)
+  ukuranMaksimalKb Int      @default(5120) @map("ukuran_maksimal_kb")
+  urutan           Int      @default(1)
+  isAktif          Boolean  @default(true) @map("is_aktif")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  berkas BerkasPendaftar[]
+
+  @@map("persyaratan")
+}
+
+model Pendaftaran {
+  id                 Int               @id @default(autoincrement())
+  noPendaftaran      String            @unique @map("no_pendaftaran") @db.VarChar(40)
+  pendaftarId        Int               @map("pendaftar_id")
+  jalurId            Int               @map("jalur_id")
+  prodiId            Int               @map("prodi_id")
+  verifikatorId      Int?              @map("verifikator_id")
+  statusPendaftaran    StatusPendaftaran @default(DRAFT) @map("status_pendaftaran")
+  statusKelulusan      StatusKelulusan   @default(PROSES_SELEKSI) @map("status_kelulusan")
+  statusDaftarUlang    StatusDaftarUlang @default(BELUM_DAFTAR_ULANG) @map("status_daftar_ulang")
+  tanggalDaftarUlang   DateTime?         @map("tanggal_daftar_ulang")
+  buktiDaftarUlangPath String?           @map("bukti_daftar_ulang_path") @db.VarChar(255)
+  catatanDaftarUlang   String?           @map("catatan_daftar_ulang") @db.Text
+  catatanVerifikator   String?           @map("catatan_verifikator") @db.Text
+  tanggalDaftar        DateTime          @default(now()) @map("tanggal_daftar")
+
+  pendaftar          Pendaftar           @relation(fields: [pendaftarId], references: [id], onDelete: Cascade)
+  jalur              JalurSeleksi        @relation(fields: [jalurId], references: [id])
+  prodi              ProgramStudi        @relation(fields: [prodiId], references: [id])
+  verifikator        User?               @relation("VerifikatorPendaftaran", fields: [verifikatorId], references: [id], onDelete: SetNull)
+  detailPendaftarans DetailPendaftaran[]
+  berkas             BerkasPendaftar[]
+  pembayaran         Pembayaran[]
+  nilaiSeleksi       NilaiSeleksi?
+
+  @@index([pendaftarId])
+  @@index([jalurId])
+  @@index([prodiId])
+  @@map("pendaftaran")
+}
+
+model DetailPendaftaran {
+  id            Int @id @default(autoincrement())
+  pendaftaranId Int @map("pendaftaran_id")
+  prodiId       Int @map("prodi_id")
+  pilihanKe     Int @map("pilihan_ke")
+
+  pendaftaran Pendaftaran  @relation(fields: [pendaftaranId], references: [id], onDelete: Cascade)
+  prodi       ProgramStudi @relation(fields: [prodiId], references: [id])
+
+  @@unique([pendaftaranId, prodiId])
+  @@unique([pendaftaranId, pilihanKe])
+  @@index([pendaftaranId])
+  @@index([prodiId])
+  @@map("detail_pendaftaran")
+}
+
+model BerkasPendaftar {
+  id              Int                   @id @default(autoincrement())
+  pendaftaranId   Int                   @map("pendaftaran_id")
+  persyaratanId   Int?                  @map("persyaratan_id")
+  jenisBerkas     String                @map("jenis_berkas") @db.VarChar(60)
+  filePath        String                @map("file_path") @db.VarChar(255)
+  statusValidasi  StatusValidasiBerkas @default(MENUNGGU) @map("status_validasi")
+  keteranganTolak String?               @map("keterangan_tolak") @db.Text
+  uploadedAt      DateTime              @default(now()) @map("uploaded_at")
+
+  pendaftaran Pendaftaran  @relation(fields: [pendaftaranId], references: [id], onDelete: Cascade)
+  persyaratan Persyaratan? @relation(fields: [persyaratanId], references: [id], onDelete: SetNull)
+
+  @@unique([pendaftaranId, jenisBerkas])
+  @@index([persyaratanId])
+  @@map("berkas_pendaftar")
+}
+
+model Pembayaran {
+  id               Int         @id @default(autoincrement())
+  pendaftaranId    Int         @map("pendaftaran_id")
+  kodeInvoice      String      @unique @map("kode_invoice") @db.VarChar(50)
+  jumlahBayar      Decimal     @map("jumlah_bayar") @db.Decimal(12, 2)
+  metodePembayaran String      @map("metode_pembayaran") @db.VarChar(60)
+  buktiBayarPath   String?     @map("bukti_bayar_path") @db.VarChar(255)
+  statusBayar      StatusBayar @default(BELUM_BAYAR) @map("status_bayar")
+  waktuBayar       DateTime?   @map("waktu_bayar")
+  expiredAt        DateTime?   @map("expired_at")
+  createdAt        DateTime    @default(now()) @map("created_at")
+
+  pendaftaran Pendaftaran @relation(fields: [pendaftaranId], references: [id], onDelete: Cascade)
+
+  @@index([pendaftaranId])
+  @@map("pembayaran")
+}
+
+model NilaiSeleksi {
+  id             Int     @id @default(autoincrement())
+  pendaftaranId  Int     @unique @map("pendaftaran_id")
+  nilaiRapor     Decimal @default(0) @map("nilai_rapor") @db.Decimal(5, 2)
+  nilaiUjianCbt  Decimal @default(0) @map("nilai_ujian_cbt") @db.Decimal(5, 2)
+  nilaiWawancara Decimal @default(0) @map("nilai_wawancara") @db.Decimal(5, 2)
+  nilaiAkhir     Decimal @default(0) @map("nilai_akhir") @db.Decimal(5, 2)
+  catatanPenguji String? @map("catatan_penguji") @db.Text
+
+  pendaftaran Pendaftaran @relation(fields: [pendaftaranId], references: [id], onDelete: Cascade)
+
+  @@map("nilai_seleksi")
+}
